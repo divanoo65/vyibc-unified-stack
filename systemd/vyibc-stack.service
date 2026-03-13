@@ -1,0 +1,15 @@
+[Unit]
+Description=VYIBC Unified Stack (Docker Compose)
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/vyibc-unified
+RemainAfterExit=yes
+ExecStart=/usr/bin/docker compose --env-file /opt/vyibc-unified/deploy/.env -f /opt/vyibc-unified/docker-compose.yml up -d
+ExecStop=/usr/bin/docker compose --env-file /opt/vyibc-unified/deploy/.env -f /opt/vyibc-unified/docker-compose.yml down
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

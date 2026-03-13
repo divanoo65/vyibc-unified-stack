@@ -1,0 +1,13 @@
+services:
+  image-api:
+    build:
+      context: ./image-api
+    container_name: vyibc-image-api
+    restart: always
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      PUBLIC_BASE: ${PUBLIC_BASE:-https://images.vyibc.com}
+    volumes:
+      - /var/www/images:/var/www/images
+    ports:
+      - "1002:1002"
