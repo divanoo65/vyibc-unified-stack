@@ -1,33 +1,79 @@
 # VYIBC Unified Stack
 
-统一管理 1001/1002/1003 服务，支持一键部署、开机自启、自动重启、自动注册/绑定域名与 agent 启动。
+Production-ready bootstrap for exposing local services on public domains.
 
-## 包含内容
+This project integrates:
 
-- `image-api/`：1002 Flask 服务（图片生成 + 文档转页面）
-- `nginx/`：1001 与 1003 静态文件服务配置
-- `docker-compose.yml`：统一编排（1002 Docker 化）
-- `nginx/images.conf`：1001/1003 主机 Nginx 配置（由部署脚本下发）
-- `systemd/vyibc-stack.service`：开机自动拉起 compose
-- `scripts/register_domains.sh`：下载 agent、注册域名、绑定固定域名、启动 agent systemd
-- `scripts/one_click_deploy.sh`：一键部署
+- `1001` static service (Nginx on host)
+- `1002` image/document API (Docker)
+- `1003` static service (Nginx on host)
+- tunnel agent auto-registration and domain binding
+- systemd auto-start and auto-restart
 
-## 预设固定域名
+## What this repo provides
+
+- `image-api/`: Flask API (`/health`, generation, document-to-page)
+- `nginx/images.conf`: static host config for ports `1001` and `1003`
+- `docker-compose.yml`: container stack for `1002`
+- `systemd/vyibc-stack.service`: boot-time compose startup
+- `scripts/register_domains.sh`: register domains + bind hostnames + start agent services
+- `scripts/one_click_deploy.sh`: one-command deployment
+
+## Prerequisites
+
+- Linux server with `systemd`
+- Docker + Docker Compose
+- Nginx installed on host
+- `curl`, `python3`
+- Public network access to `https://domain.vyibc.com/api`
+
+## Quick start
+
+```bash
+git clone https://github.com/divanoo65/vyibc-unified-stack.git
+cd vyibc-unified-stack
+cp deploy/.env.example deploy/.env
+```
+
+Edit `deploy/.env`:
+
+- `GEMINI_API_KEY` (required)
+- `PUBLIC_BASE` (default: `https://images.vyibc.com`)
+- optional: `USER_ID`, `BASE_DOMAIN`, `DOMAIN_API_BASE`
+
+Deploy:
+
+```bash
+bash scripts/one_click_deploy.sh
+```
+
+After deployment:
+
+- `vyibc-stack.service` is enabled for boot auto-start
+- tunnel services are enabled with `Restart=always`
+
+## Default fixed hostnames
 
 - `skill.vyibc.com -> 1001`
 - `skills.vyibc.com -> 1001`
 - `images.vyibc.com -> 1002`
 - `resource.vyibc.com -> 1002`
 
-## 使用
+## Operations
 
 ```bash
-cp deploy/.env.example deploy/.env
-# 编辑 deploy/.env，填写 GEMINI_API_KEY
-bash scripts/one_click_deploy.sh
+systemctl status vyibc-stack.service
+systemctl status tunnel-skill.service tunnel-skills.service tunnel-images.service tunnel-resource.service
+docker compose --env-file /opt/vyibc-unified/deploy/.env -f /opt/vyibc-unified/docker-compose.yml ps
 ```
 
-## 说明
+## Troubleshooting
 
-- 脚本不会把 PAT 或 API Key 写入仓库。
-- 若固定域名已被他人占用，脚本会提示冲突并保留自动生成域名。
+- Hostname bind `409 conflict`: hostname is already occupied by another tunnel.
+- Public URL returns `404` right after bind: usually route sync delay; retry in a few seconds.
+- Port bind error: check whether another process already listens on `1001/1002/1003`.
+
+## Security notes
+
+- Do not commit secrets (API keys, PAT, tokens).
+- `deploy/.env` is local runtime config and should stay private.
